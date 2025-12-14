@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Brick Water Challenge</title>
 
 <style>
@@ -12,7 +12,7 @@ body{
   justify-content:center;
   align-items:center;
   height:100vh;
-  font-family:Arial, sans-serif;
+  font-family:Arial,sans-serif;
 }
 
 #info{
@@ -20,15 +20,32 @@ body{
   top:10px;
   background:#ffffffcc;
   padding:6px 14px;
-  border-radius:10px;
+  border-radius:14px;
   font-weight:bold;
-  z-index:10;
+  z-index:999;
+}
+
+#controls{
+  position:fixed;
+  bottom:12px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  gap:10px;
+  z-index:999;
+}
+#controls button{
+  padding:8px 14px;
+  border:none;
+  border-radius:10px;
+  background:#ffffffcc;
+  font-size:14px;
 }
 
 canvas{
-  background:#fff;
-  border:5px solid #8b4513;
-  border-radius:12px;
+  border:6px solid #8b5a2b;
+  border-radius:18px;
+  background:#9ad9ff;
 }
 </style>
 </head>
@@ -36,30 +53,125 @@ canvas{
 <body>
 
 <div id="info">Score: 0 | Level: 1 | Lives: 3</div>
+
 <canvas id="game" width="320" height="420"></canvas>
 
-<script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
+<div id="controls">
+  <button id="soundBtn">🔊 Sound</button>
+  <button id="fsBtn">⛶ Fullscreen</button>
+</div>
 
-let waterLevel = 0;
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let score=0,level=1,lives=3;
+let paddle={x:120,y:360,w:80,h:10};
+let ball={x:160,y:340,r:6,dx:2,dy:-2,move:false};
+let water=0;
+let soundOn=true;
+
+const hitSound=new Audio("https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3");
+
+let bricks=[];
+const rows=4,cols=6,bw=45,bh=14;
+
+function createBricks(){
+  bricks=[];
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      bricks.push({
+        x:c*(bw+5)+20,
+        y:r*(bh+6)+40,
+        hit:false,
+        color:["#7b1f1f","#8b0000","#6b0000"][Math.floor(Math.random()*3)]
+      });
+    }
+  }
+}
+createBricks();
+
+document.addEventListener("mousemove",e=>{
+  paddle.x=e.clientX-canvas.offsetLeft-paddle.w/2;
+});
+canvas.addEventListener("touchmove",e=>{
+  paddle.x=e.touches[0].clientX-canvas.offsetLeft-paddle.w/2;
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowLeft")paddle.x-=20;
+  if(e.key==="ArrowRight")paddle.x+=20;
+});
+
+canvas.addEventListener("click",()=>ball.move=true);
+
+document.getElementById("soundBtn").onclick=()=>{
+  soundOn=!soundOn;
+};
+document.getElementById("fsBtn").onclick=()=>{
+  if(!document.fullscreenElement)document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+};
 
 function draw(){
   ctx.clearRect(0,0,320,420);
 
-  // Water rising
-  waterLevel += 0.3;
-  ctx.fillStyle = "rgba(0,150,255,0.4)";
-  ctx.fillRect(0,420-waterLevel,320,waterLevel);
+  document.getElementById("info").innerText=
+  `Score: ${score} | Level: ${level} | Lives: ${lives}`;
 
-  // Brick wall
-  ctx.fillStyle = "#7b1e1e";
-  ctx.fillRect(60,200,200,40);
+  // Water
+  water+=0.15;
+  ctx.fillStyle="rgba(0,150,255,0.35)";
+  ctx.fillRect(0,420-water,320,water);
+  if(water>360){lives--;water=0;ball.move=false;}
 
-  requestAnimationFrame(draw);
+  // Paddle
+  ctx.fillStyle="#7b1f1f";
+  ctx.fillRect(paddle.x,paddle.y,paddle.w,paddle.h);
+
+  // Ball
+  ctx.beginPath();
+  ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
+  ctx.fillStyle="#fff";
+  ctx.fill();
+  ctx.closePath();
+
+  if(ball.move){
+    ball.x+=ball.dx;
+    ball.y+=ball.dy;
+  }
+
+  if(ball.x<0||ball.x>320)ball.dx*=-1;
+  if(ball.y<0)ball.dy*=-1;
+
+  if(ball.y>420){
+    lives--;
+    ball.move=false;
+    ball.x=160;ball.y=340;
+  }
+
+  if(ball.x>paddle.x&&ball.x<paddle.x+paddle.w&&
+     ball.y>paddle.y){
+    ball.dy*=-1;
+    if(soundOn){hitSound.currentTime=0;hitSound.play();}
+  }
+
+  bricks.forEach(b=>{
+    if(!b.hit){
+      ctx.fillStyle=b.color;
+      ctx.fillRect(b.x,b.y,bw,bh);
+      if(ball.x>b.x&&ball.x<b.x+bw&&
+         ball.y>b.y&&ball.y<b.y+bh){
+        b.hit=true;
+        ball.dy*=-1;
+        score+=10;
+        water=Math.max(0,water-20);
+        if(soundOn){hitSound.currentTime=0;hitSound.play();}
+      }
+    }
+  });
 }
 
-draw();
+setInterval(draw,20);
 </script>
 
 </body>
